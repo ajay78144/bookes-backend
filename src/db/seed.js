@@ -200,50 +200,7 @@ const getInitialSeedData = () => ({
       createdAt: '2026-10-01T12:00:00.000Z'
     }
   ],
-  blogs: [
-    {
-      id: 1,
-      title: '10 Essential Books for Mindful Living in 2026',
-      author: 'Elena Rostova',
-      category: 'Self-Help',
-      image: 'images/post-img1.jpg',
-      excerpt: 'Discover the most impactful mindfulness and productivity literature to enhance mental clarity and balance.',
-      content: 'In our fast-paced modern world, cultivating intentional habits and mindfulness is no longer a luxury—it is an essential survival skill. We break down the top ten books that provide concrete mental models, morning rituals, and reflective writing exercises to quiet the noise and elevate your focus.',
-      tags: ['Mindfulness', 'Productivity', 'Self-Help'],
-      isPublished: true,
-      views: 1420,
-      createdAt: '2026-09-25T11:00:00.000Z',
-      updatedAt: '2026-09-25T11:00:00.000Z'
-    },
-    {
-      id: 2,
-      title: 'The Digital Publishing Revolution: E-Books & Interactive Reading',
-      author: 'Marcus Vance',
-      category: 'Technology',
-      image: 'images/post-img2.jpg',
-      excerpt: 'How instantaneous PDF delivery, dynamic annotations, and embedded media are transforming traditional literature.',
-      content: 'Digital publishing has evolved far beyond static text on screens. Today readers enjoy instant chapter previews, synchronous audio narration, and personalized typography settings. We explore where the industry is heading and why digital book sales continue to reach unprecedented heights.',
-      tags: ['E-Books', 'Publishing', 'Tech'],
-      isPublished: true,
-      views: 980,
-      createdAt: '2026-09-28T09:30:00.000Z',
-      updatedAt: '2026-09-28T09:30:00.000Z'
-    },
-    {
-      id: 3,
-      title: 'Top Sci-Fi & Speculative Fiction Releases This Season',
-      author: 'Clara Oswald',
-      category: 'Fiction',
-      image: 'images/post-img3.jpg',
-      excerpt: 'From deep space exploratory odysseys to clockwork fantasy worlds, here are the must-reads of the year.',
-      content: 'Immerse yourself in vivid world-building and visionary narratives. Our curated selection of this season’s finest speculative fiction will take your imagination on unforgettable journeys across uncharted galaxies and intricate steampunk empires.',
-      tags: ['Sci-Fi', 'Fiction', 'Recommendations'],
-      isPublished: true,
-      views: 2150,
-      createdAt: '2026-10-01T15:00:00.000Z',
-      updatedAt: '2026-10-01T15:00:00.000Z'
-    }
-  ]
+  blogs: []
 });
 
 module.exports = {

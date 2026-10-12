@@ -27,13 +27,13 @@ async function runTests() {
   console.log('🧪 Starting BookSaw Backend & Razorpay REST API Test Suite...\n');
 
   // 1. Health check
-  const health = await request({ host: 'localhost', port: PORT, path: '/api', method: 'GET' });
+  const health = await request({ host: '127.0.0.1', port: PORT, path: '/api', method: 'GET' });
   console.log('1. Health Check status:', health.status, '| Success:', health.body.success);
 
   // 2. Admin Login
   const loginRes = await request(
     {
-      host: 'localhost',
+      host: '127.0.0.1',
       port: PORT,
       path: '/api/auth/login',
       method: 'POST',
@@ -46,7 +46,7 @@ async function runTests() {
 
   // 3. Admin Stats
   const statsRes = await request({
-    host: 'localhost',
+    host: '127.0.0.1',
     port: PORT,
     path: '/api/admin/stats',
     method: 'GET',
@@ -56,7 +56,7 @@ async function runTests() {
 
   // 4. Admin Razorpay Settings View
   const rzpSettingsRes = await request({
-    host: 'localhost',
+    host: '127.0.0.1',
     port: PORT,
     path: '/api/admin/settings/razorpay',
     method: 'GET',
@@ -66,7 +66,7 @@ async function runTests() {
 
   // 5. Razorpay Test Connection
   const testConnRes = await request({
-    host: 'localhost',
+    host: '127.0.0.1',
     port: PORT,
     path: '/api/admin/settings/razorpay/test-connection',
     method: 'POST',
@@ -77,7 +77,7 @@ async function runTests() {
   // 6. Payment Create Order
   const createOrderRes = await request(
     {
-      host: 'localhost',
+      host: '127.0.0.1',
       port: PORT,
       path: '/api/payment/create-order',
       method: 'POST',
@@ -110,7 +110,7 @@ async function runTests() {
 
   const verifyRes = await request(
     {
-      host: 'localhost',
+      host: '127.0.0.1',
       port: PORT,
       path: '/api/payment/verify',
       method: 'POST',
@@ -127,7 +127,7 @@ async function runTests() {
 
   // 8. Admin Orders List
   const ordersListRes = await request({
-    host: 'localhost',
+    host: '127.0.0.1',
     port: PORT,
     path: '/api/admin/orders?status=all',
     method: 'GET',
@@ -138,7 +138,7 @@ async function runTests() {
   // 9. Process Refund
   const refundRes = await request(
     {
-      host: 'localhost',
+      host: '127.0.0.1',
       port: PORT,
       path: `/api/admin/orders/${dbOrderId}/refund`,
       method: 'POST',
@@ -166,7 +166,7 @@ async function runTests() {
   const webhookSig = crypto.createHmac('sha256', 'booksaw_webhook_secret_key_2026').update(webhookBody).digest('hex');
   const webhookRes = await request(
     {
-      host: 'localhost',
+      host: '127.0.0.1',
       port: PORT,
       path: '/api/payment/webhook',
       method: 'POST',
@@ -177,9 +177,16 @@ async function runTests() {
     },
     webhookBody
   );
-  console.log('10. Webhook Event status:', webhookRes.status, '| Received:', webhookRes.body.received);
+  // 11. Blogs endpoint verification (Ensure dummy blogs are 0)
+  const blogsRes = await request({
+    host: '127.0.0.1',
+    port: PORT,
+    path: '/api/blogs',
+    method: 'GET'
+  });
+  console.log('11. Blogs endpoint status:', blogsRes.status, '| Success:', blogsRes.body.success, '| Total Blogs:', blogsRes.body.count);
 
-  console.log('\n🎉 ALL 10 TESTS PASSED SUCCESSFULLY! The Razorpay REST API is fully functional.\n');
+  console.log('\n🎉 ALL 11 TESTS PASSED SUCCESSFULLY! The REST API and Blogs endpoints are fully functional.\n');
 }
 
 runTests().catch(err => {

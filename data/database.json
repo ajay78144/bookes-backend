@@ -148,11 +148,11 @@
       "updatedAt": "2026-10-10T13:30:49.219Z",
       "id": 8,
       "_id": "6aca3e093b811e220c7d2da5",
-      "priceINR": 3,
+      "priceINR": 5,
       "price": 3.5,
       "countryPricing": {
-        "INR": 3,
-        "IN": 3,
+        "INR": 5,
+        "IN": 5,
         "USD": 3.5,
         "US": 3.5
       }
@@ -201,10 +201,10 @@
       "author": "jpp",
       "priceUSD": 0.05,
       "originalPriceUSD": null,
-      "priceINR": 4,
+      "priceINR": 5,
       "countryPricing": {
-        "INR": 4,
-        "IN": 4,
+        "INR": 5,
+        "IN": 5,
         "USD": 0.05,
         "US": 0.05,
         "AUD": 44.98,
@@ -1297,67 +1297,54 @@
         "refundedAt": "2026-10-10T11:47:52.314Z"
       },
       "_id": "6aca7378e3b22c12389f69ce"
-    }
-  ],
-  "blogs": [
-    {
-      "id": 1,
-      "title": "10 Essential Books for Mindful Living in 2026",
-      "author": "Elena Rostova",
-      "category": "Self-Help",
-      "image": "images/post-img1.jpg",
-      "excerpt": "Discover the most impactful mindfulness and productivity literature to enhance mental clarity and balance.",
-      "content": "In our fast-paced modern world, cultivating intentional habits and mindfulness is no longer a luxury—it is an essential survival skill. We break down the top ten books that provide concrete mental models, morning rituals, and reflective writing exercises to quiet the noise and elevate your focus.",
-      "tags": [
-        "Mindfulness",
-        "Productivity",
-        "Self-Help"
-      ],
-      "isPublished": true,
-      "views": 1420,
-      "createdAt": "2026-09-25T11:00:00.000Z",
-      "updatedAt": "2026-09-25T11:00:00.000Z",
-      "_id": "6aca31d95371dd4c27e4a1b2"
     },
     {
-      "id": 2,
-      "title": "The Digital Publishing Revolution: E-Books & Interactive Reading",
-      "author": "Marcus Vance",
-      "category": "Technology",
-      "image": "images/post-img2.jpg",
-      "excerpt": "How instantaneous PDF delivery, dynamic annotations, and embedded media are transforming traditional literature.",
-      "content": "Digital publishing has evolved far beyond static text on screens. Today readers enjoy instant chapter previews, synchronous audio narration, and personalized typography settings. We explore where the industry is heading and why digital book sales continue to reach unprecedented heights.",
-      "tags": [
-        "E-Books",
-        "Publishing",
-        "Tech"
+      "orderNumber": "BS-00030",
+      "customerName": "Aarav Sharma",
+      "customerEmail": "aarav@example.com",
+      "customerPhone": "+91 9876543210",
+      "items": [
+        {
+          "id": 1,
+          "title": "The Great Gatsby",
+          "author": "",
+          "price": 499,
+          "qty": 1,
+          "image": ""
+        }
       ],
-      "isPublished": true,
-      "views": 980,
-      "createdAt": "2026-09-28T09:30:00.000Z",
-      "updatedAt": "2026-09-28T09:30:00.000Z",
-      "_id": "6aca31d95371dd4c27e4a1b3"
-    },
-    {
-      "id": 3,
-      "title": "Top Sci-Fi & Speculative Fiction Releases This Season",
-      "author": "Clara Oswald",
-      "category": "Fiction",
-      "image": "images/post-img3.jpg",
-      "excerpt": "From deep space exploratory odysseys to clockwork fantasy worlds, here are the must-reads of the year.",
-      "content": "Immerse yourself in vivid world-building and visionary narratives. Our curated selection of this season’s finest speculative fiction will take your imagination on unforgettable journeys across uncharted galaxies and intricate steampunk empires.",
-      "tags": [
-        "Sci-Fi",
-        "Fiction",
-        "Recommendations"
+      "amount": 499,
+      "amountInPaise": 49900,
+      "currency": "INR",
+      "status": "paid",
+      "paymentStatus": "paid",
+      "paymentMethod": "razorpay",
+      "razorpay_order_id": "order_test_1791778549084_y417x",
+      "receipt": "order_rcpt_1791778548990",
+      "userId": null,
+      "createdAt": "2026-10-12T04:15:49.095Z",
+      "id": 1030,
+      "razorpay_payment_id": "pay_hook_1791778549390",
+      "razorpay_signature": "1fc68bd92bdae7da95b33ab064843c5373e5f5aa653af86ce639f7f32e05b426",
+      "licenses": [
+        {
+          "bookId": 1,
+          "title": "The Great Gatsby",
+          "licenseKey": "BSK-ETL0-SB30-ULQ9",
+          "unlockedAt": "2026-10-12T04:15:49.209Z"
+        }
       ],
-      "isPublished": true,
-      "views": 2150,
-      "createdAt": "2026-10-01T15:00:00.000Z",
-      "updatedAt": "2026-10-01T15:00:00.000Z",
-      "_id": "6aca31d95371dd4c27e4a1b4"
+      "completedAt": "2026-10-12T04:15:49.424Z",
+      "updatedAt": "2026-10-12T04:15:49.438Z",
+      "refundDetails": {
+        "refundId": "rfnd_1791778549353_fly8",
+        "amount": 499,
+        "reason": "Customer requested refund via test",
+        "refundedAt": "2026-10-12T04:15:49.353Z"
+      }
     }
   ],
+  "blogs": [],
   "currencies": {
     "USD": {
       "symbol": "$",
