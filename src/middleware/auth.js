@@ -4,7 +4,7 @@ const db = require('../db/jsonDb');
 
 const authenticate = (req, res, next) => {
   try {
-    const authHeader = req.headers.authorization || req.headers['x-auth-token'];
+    const authHeader = req.headers.authorization || req.headers['x-auth-token'] || (req.query && req.query.token);
     if (!authHeader) {
       return res.status(401).json({
         success: false,
@@ -55,7 +55,7 @@ const requireAdmin = (req, res, next) => {
 
 const optionalAuth = (req, res, next) => {
   try {
-    const authHeader = req.headers.authorization || req.headers['x-auth-token'];
+    const authHeader = req.headers.authorization || req.headers['x-auth-token'] || (req.query && req.query.token);
     if (authHeader) {
       const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : authHeader;
       if (token) {

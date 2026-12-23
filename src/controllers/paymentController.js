@@ -16,7 +16,7 @@ function generateLicenseKey() {
  */
 const createOrder = async (req, res, next) => {
   try {
-    const { amount, currency, customer = {}, items = [] } = req.body;
+    const { amount, currency, customer = {}, items = [], couponCode = '', country = '' } = req.body;
 
     const customerName = (customer.name || req.body.customerName || (req.user ? req.user.name : '') || 'Valued Reader').trim();
     const customerEmail = (customer.email || req.body.customerEmail || (req.user ? req.user.email : '') || 'reader@example.com').toLowerCase().trim();
@@ -55,7 +55,8 @@ const createOrder = async (req, res, next) => {
       customerEmail,
       customerPhone,
       items: items.map(it => ({
-        id: it.id,
+        id: it.id || it.bookId,
+        bookId: it.bookId || it.id,
         title: it.title || 'Digital E-Book',
         author: it.author || '',
         price: it.price || it.priceINR || it.priceUSD || 0,
@@ -63,8 +64,11 @@ const createOrder = async (req, res, next) => {
         image: it.image || ''
       })),
       amount: Number(amount),
+      convertedTotal: Number(amount),
       amountInPaise: rzpOrder.amount,
       currency: rzpOrder.currency,
+      country: (country || customer.country || '').toUpperCase(),
+      couponCode: couponCode ? couponCode.toUpperCase().trim() : undefined,
       status: 'pending_payment',
       paymentStatus: 'pending',
       paymentMethod: 'razorpay',
@@ -180,6 +184,7 @@ const verifyPayment = async (req, res, next) => {
 
     if (targetUserId) {
       db.unlockBooksForUser(targetUserId, licenses);
+      db.update('users', targetUserId, { cart: [] });
     }
 
     // Send invoice and download link via Nodemailer (non-blocking)
@@ -316,9 +321,40 @@ const createIntent = async (req, res, next) => {
   }
 };
 
+/**
+ * GET /api/payment/order/:id
+ * Fetch order details by DB id, orderNumber, or razorpay_order_id
+ */
+const getPaymentOrder = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const orders = db.getCollection('orders');
+    const order = orders.find(o =>
+      String(o.id) === String(id) ||
+      String(o.orderNumber) === String(id) ||
+      String(o.razorpay_order_id) === String(id)
+    );
+
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        message: 'Order not found.'
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: order
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   createOrder,
   verifyPayment,
   handleWebhook,
-  createIntent
+  createIntent,
+  getPaymentOrder
 };

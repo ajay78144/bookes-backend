@@ -93,8 +93,62 @@ const deleteUser = async (req, res, next) => {
   }
 };
 
+const getMyCart = async (req, res, next) => {
+  try {
+    const user = db.findById('users', req.user.id);
+    const cart = Array.isArray(user?.cart) ? user.cart : [];
+    res.status(200).json({ success: true, items: cart });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const saveMyCart = async (req, res, next) => {
+  try {
+    const items = Array.isArray(req.body?.items) ? req.body.items : [];
+    const sanitized = items
+      .filter(it => it && (it.bookId || it.id || it.book?.id))
+      .map(it => ({
+        bookId: it.bookId || it.id || it.book?.id,
+        qty: Math.max(1, parseInt(it.qty, 10) || 1)
+      }));
+    db.update('users', req.user.id, { cart: sanitized });
+    res.status(200).json({ success: true, items: sanitized });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getMyLibrary = async (req, res, next) => {
+  try {
+    const user = db.findById('users', req.user.id);
+    const userEmail = (req.user.email || '').toLowerCase();
+    const orders = db.getCollection('orders').filter(o =>
+      (String(o.userId) === String(req.user.id) || (o.customerEmail && o.customerEmail.toLowerCase() === userEmail)) &&
+      (o.status === 'paid' || o.status === 'completed' || o.paymentStatus === 'paid')
+    );
+
+    const unlockedSet = new Set((user?.library || []).map(String));
+    orders.forEach(o => (o.items || []).forEach(it => unlockedSet.add(String(it.id || it.bookId))));
+
+    const books = db.getCollection('books').filter(b => unlockedSet.has(String(b.id)));
+    res.status(200).json({
+      success: true,
+      bookIds: Array.from(unlockedSet),
+      books,
+      ordersCount: orders.length,
+      orders
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   getUsers,
   createUser,
-  deleteUser
+  deleteUser,
+  getMyCart,
+  saveMyCart,
+  getMyLibrary
 };

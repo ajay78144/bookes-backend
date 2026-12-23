@@ -1,10 +1,10 @@
 const express = require('express');
 const router = express.Router();
 const paymentController = require('../controllers/paymentController');
-const { optionalAuth } = require('../middleware/auth');
+const { authenticate, optionalAuth } = require('../middleware/auth');
 
-// Checkout Order creation
-router.post('/create-order', optionalAuth, paymentController.createOrder);
+// Checkout Order creation (requires authenticated user so purchases bind to email/account)
+router.post('/create-order', authenticate, paymentController.createOrder);
 
 // Checkout payment verification
 router.post('/verify', optionalAuth, paymentController.verifyPayment);
@@ -14,5 +14,8 @@ router.post('/webhook', express.raw({ type: 'application/json' }), paymentContro
 
 // Compatibility alias for storefront
 router.post('/create-intent', optionalAuth, paymentController.createIntent);
+
+// Fetch order status/details for payment confirmation pages
+router.get('/order/:id', optionalAuth, paymentController.getPaymentOrder);
 
 module.exports = router;

@@ -3,6 +3,19 @@ const mongoose = require('mongoose');
 const db = require('../db/jsonDb');
 const supabaseService = require('../services/supabaseService');
 
+const COUNTRY_TO_CURRENCY = {
+  IN: 'INR', US: 'USD', GB: 'GBP', UK: 'GBP', EU: 'EUR', DE: 'EUR', FR: 'EUR', IT: 'EUR', ES: 'EUR', NL: 'EUR',
+  AU: 'AUD', CA: 'CAD', AE: 'AED', SA: 'SAR', SG: 'SGD', JP: 'JPY', CN: 'CNY', MY: 'MYR', ID: 'IDR',
+  TH: 'THB', PH: 'PHP', VN: 'VND', KR: 'KRW', BD: 'BDT', PK: 'PKR', LK: 'LKR', NP: 'NPR', ZA: 'ZAR',
+  NG: 'NGN', KE: 'KES', EG: 'EGP', BR: 'BRL', MX: 'MXN', CH: 'CHF', SE: 'SEK', NO: 'NOK', DK: 'DKK',
+  NZ: 'NZD', HK: 'HKD', TW: 'TWD', TR: 'TRY', RU: 'RUB', PL: 'PLN', IL: 'ILS'
+};
+
+const CURRENCY_TO_COUNTRY = Object.entries(COUNTRY_TO_CURRENCY).reduce((acc, [c, cur]) => {
+  if (!acc[cur]) acc[cur] = c;
+  return acc;
+}, {});
+
 /**
  * Helper to enrich book with country pricing and resolve current currency if requested
  */
@@ -17,17 +30,22 @@ const enrichBookWithPricing = (book, req) => {
   let targetCurrency = null;
   let isManualPrice = false;
 
+  const lookupKeys = [];
   if (currencyParam) {
-    if (countryPricing[currencyParam] !== undefined && !isNaN(Number(countryPricing[currencyParam]))) {
-      targetPrice = Number(countryPricing[currencyParam]);
-      targetCurrency = currencyParam;
+    lookupKeys.push(currencyParam);
+    if (CURRENCY_TO_COUNTRY[currencyParam]) lookupKeys.push(CURRENCY_TO_COUNTRY[currencyParam]);
+  }
+  if (countryParam) {
+    lookupKeys.push(countryParam);
+    if (COUNTRY_TO_CURRENCY[countryParam]) lookupKeys.push(COUNTRY_TO_CURRENCY[countryParam]);
+  }
+
+  for (const key of lookupKeys) {
+    if (countryPricing[key] !== undefined && countryPricing[key] !== null && countryPricing[key] !== '' && !isNaN(Number(countryPricing[key]))) {
+      targetPrice = Number(countryPricing[key]);
+      targetCurrency = currencyParam || COUNTRY_TO_CURRENCY[countryParam] || key;
       isManualPrice = true;
-    }
-  } else if (countryParam) {
-    if (countryPricing[countryParam] !== undefined && !isNaN(Number(countryPricing[countryParam]))) {
-      targetPrice = Number(countryPricing[countryParam]);
-      targetCurrency = countryParam;
-      isManualPrice = true;
+      break;
     }
   }
 
@@ -462,7 +480,7 @@ const updateBook = async (req, res, next) => {
     if (updateData.rating !== undefined) updateData.rating = Number(updateData.rating);
     if (updateData.reviews !== undefined) updateData.reviews = Number(updateData.reviews);
 
-    // 2. Format and sanitize countryPricing
+    // 2. Format and sanitize countryPricing (replace with incoming map when provided so deletions persist)
     let currentCountryPricing = { ...(existing.countryPricing || {}) };
     if (updateData.countryPricing !== undefined) {
       let parsed = updateData.countryPricing;
@@ -470,12 +488,17 @@ const updateBook = async (req, res, next) => {
         try { parsed = JSON.parse(parsed); } catch { parsed = {}; }
       }
       if (typeof parsed === 'object' && parsed !== null) {
+        const nextPricing = {};
         Object.keys(parsed).forEach(k => {
-          const num = Number(parsed[k]);
-          if (!isNaN(num) && num >= 0) {
-            currentCountryPricing[k.toUpperCase().trim()] = num;
+          const val = parsed[k];
+          if (val !== null && val !== undefined && val !== '') {
+            const num = Number(val);
+            if (!isNaN(num) && num >= 0) {
+              nextPricing[k.toUpperCase().trim()] = num;
+            }
           }
         });
+        currentCountryPricing = nextPricing;
       }
     }
 
@@ -651,13 +674,36 @@ const deleteBook = async (req, res, next) => {
 };
 
 /**
- * Secure Access to Paid E-Book PDF
- * Generates short-lived signed URL only for authorized users (Admin or Purchased Customer)
+ * Secure Access to E-Book PDF
+ * Generates signed URL for authorized users (Full reading & download)
+ * Or provides signed URL for preview reading (Page-limited free sample)
  */
 const getBookAccess = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const book = db.findById('books', id);
+    let book = db.findById('books', id);
+
+    // Fallback: Check MongoDB Atlas directly if not found in local JSON
+    if (!book && mongoose.connection && mongoose.connection.readyState === 1) {
+      try {
+        const coll = mongoose.connection.db.collection('books');
+        const numId = Number(id);
+        const strId = String(id);
+        const conditions = [];
+        if (!isNaN(numId)) conditions.push({ id: numId });
+        conditions.push({ id: strId });
+        if (mongoose.Types.ObjectId.isValid(strId) && strId.length === 24) {
+          conditions.push({ _id: new mongoose.Types.ObjectId(strId) });
+        }
+        const mDoc = await coll.findOne(conditions.length === 1 ? conditions[0] : { $or: conditions });
+        if (mDoc) {
+          const { _id, ...rest } = mDoc;
+          book = db.insert('books', { ...rest, id: rest.id !== undefined ? rest.id : _id.toString() });
+        }
+      } catch (e) {
+        console.warn('MongoDB fallback getBookAccess error:', e.message);
+      }
+    }
 
     if (!book) {
       return res.status(404).json({
@@ -667,43 +713,41 @@ const getBookAccess = async (req, res, next) => {
     }
 
     const user = req.user;
-    if (!user) {
-      return res.status(401).json({
-        success: false,
-        message: 'Authentication required to access paid e-books.'
-      });
-    }
-
-    // 1. Authorization check: Admin OR purchased customer
     let isAuthorized = false;
-    if (user.role === 'admin') {
-      isAuthorized = true;
-    } else {
-      const numId = Number(id);
-      const userLibrary = Array.isArray(user.library) ? user.library.map(Number) : [];
-      if (userLibrary.includes(numId)) {
+
+    if (user) {
+      if (user.role === 'admin') {
         isAuthorized = true;
       } else {
-        // Check confirmed orders
-        const orders = db.getCollection('orders');
-        const userOrders = orders.filter(o => 
-          (String(o.userId) === String(user.id) || (o.customerEmail && o.customerEmail.toLowerCase() === user.email.toLowerCase())) &&
-          (o.status === 'completed' || o.paymentStatus === 'paid')
-        );
-        for (const order of userOrders) {
-          const items = Array.isArray(order.items) ? order.items : [];
-          if (items.some(it => Number(it.id || it.bookId) === numId)) {
-            isAuthorized = true;
-            break;
+        const strId = String(id);
+        const userLibrary = Array.isArray(user.library) ? user.library.map(String) : [];
+        if (userLibrary.includes(strId)) {
+          isAuthorized = true;
+        } else {
+          // Check confirmed orders
+          const orders = db.getCollection('orders');
+          const userOrders = orders.filter(o =>
+            (String(o.userId) === String(user.id) || (o.customerEmail && o.customerEmail.toLowerCase() === (user.email || '').toLowerCase())) &&
+            (o.status === 'paid' || o.status === 'completed' || o.paymentStatus === 'paid')
+          );
+          for (const order of userOrders) {
+            const items = Array.isArray(order.items) ? order.items : [];
+            if (items.some(it => String(it.id || it.bookId) === strId)) {
+              isAuthorized = true;
+              break;
+            }
           }
         }
       }
     }
 
-    if (!isAuthorized) {
+    const isDownloadRequest = req.query.download === 'true' || req.path.endsWith('/download') || req.path.endsWith('/download-pdf');
+
+    // Downloads strictly require authorization
+    if (isDownloadRequest && !isAuthorized) {
       return res.status(403).json({
         success: false,
-        message: 'Access denied: You have not purchased this e-book. Please complete purchase to read or download.',
+        message: 'Access denied: You have not purchased this e-book. Please complete purchase to download.',
         code: 'ACCESS_DENIED'
       });
     }
@@ -716,22 +760,27 @@ const getBookAccess = async (req, res, next) => {
       });
     }
 
+    let finalPdfUrl = rawPdf;
+    let isSigned = false;
+    const safeTitle = (book.title || 'ebook').replace(/[^a-zA-Z0-9._-]+/g, '_');
+    const downloadFilename = `${safeTitle}.pdf`;
+
+    // Local file in /uploads
+    if (rawPdf.startsWith('/uploads/')) {
+      const path = require('path');
+      const config = require('../config/config');
+      const localPath = path.join(config.UPLOADS_DIR, rawPdf.replace(/^\/uploads\//, ''));
+      if (isDownloadRequest && fs.existsSync(localPath)) {
+        return res.download(localPath, downloadFilename);
+      }
+    }
+
     // Supabase Storage path: generate secure signed URL (1 hour expiry)
     if (rawPdf.startsWith('books/') || (!rawPdf.startsWith('/uploads') && !rawPdf.startsWith('http'))) {
       const signedResult = await supabaseService.createSignedUrl(rawPdf, 3600);
       if (signedResult && signedResult.success && signedResult.signedUrl) {
-        return res.status(200).json({
-          success: true,
-          accessType: 'signed-url',
-          signedUrl: signedResult.signedUrl,
-          expiresIn: 3600,
-          storagePath: rawPdf,
-          book: {
-            id: book.id,
-            title: book.title,
-            author: book.author
-          }
-        });
+        finalPdfUrl = signedResult.signedUrl;
+        isSigned = true;
       } else {
         return res.status(502).json({
           success: false,
@@ -740,12 +789,43 @@ const getBookAccess = async (req, res, next) => {
       }
     }
 
-    // Legacy local storage file
+    // Direct download: stream with Content-Disposition: attachment so browser downloads instead of navigating
+    if (isDownloadRequest) {
+      if (req.query.format === 'json') {
+        return res.status(200).json({
+          success: true,
+          downloadUrl: finalPdfUrl,
+          signedUrl: finalPdfUrl,
+          filename: downloadFilename
+        });
+      }
+
+      if (finalPdfUrl.startsWith('http://') || finalPdfUrl.startsWith('https://')) {
+        try {
+          const upstream = await fetch(finalPdfUrl);
+          if (upstream.ok && upstream.body) {
+            res.setHeader('Content-Type', 'application/pdf');
+            res.setHeader('Content-Disposition', `attachment; filename="${downloadFilename}"`);
+            const { Readable } = require('stream');
+            return Readable.fromWeb(upstream.body).pipe(res);
+          }
+        } catch (streamErr) {
+          console.warn('PDF stream fallback to redirect:', streamErr.message);
+        }
+      }
+      return res.redirect(finalPdfUrl);
+    }
+
     return res.status(200).json({
       success: true,
-      accessType: 'direct',
-      url: rawPdf,
-      legacy: true,
+      accessType: isSigned ? 'signed-url' : 'direct',
+      signedUrl: finalPdfUrl,
+      url: finalPdfUrl,
+      isPurchased: isAuthorized,
+      previewOnly: !isAuthorized,
+      maxPreviewPages: isAuthorized ? null : 2,
+      expiresIn: 3600,
+      storagePath: rawPdf,
       book: {
         id: book.id,
         title: book.title,
@@ -757,11 +837,17 @@ const getBookAccess = async (req, res, next) => {
   }
 };
 
+const downloadBook = async (req, res, next) => {
+  req.query.download = 'true';
+  return getBookAccess(req, res, next);
+};
+
 module.exports = {
   getBooks,
   getBookById,
   createBook,
   updateBook,
   deleteBook,
-  getBookAccess
+  getBookAccess,
+  downloadBook
 };
