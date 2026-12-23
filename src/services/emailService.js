@@ -1,5 +1,16 @@
 const nodemailer = require('nodemailer');
 
+// Customer name / book titles come from user input; escape before putting
+// them into HTML email so a crafted name cannot inject markup/links.
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 class EmailService {
   constructor() {
     this.transporter = null;
@@ -35,7 +46,7 @@ class EmailService {
       .map(
         it => `
         <tr style="border-bottom: 1px solid #eee;">
-          <td style="padding: 10px; font-weight: 600;">${it.title || 'E-Book'}</td>
+          <td style="padding: 10px; font-weight: 600;">${escapeHtml(it.title || 'E-Book')}</td>
           <td style="padding: 10px; text-align: center;">${it.qty || it.quantity || 1}</td>
           <td style="padding: 10px; text-align: right;">${order.currency || 'INR'} ${(it.price || it.priceUSD || 0)}</td>
         </tr>`
@@ -46,7 +57,7 @@ class EmailService {
       .map(
         lic => `
         <div style="background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 6px; padding: 12px; margin-bottom: 8px;">
-          <strong style="color: #0f172a;">${lic.title || 'Digital License'}:</strong><br>
+          <strong style="color: #0f172a;">${escapeHtml(lic.title || 'Digital License')}:</strong><br>
           <code style="display: inline-block; margin-top: 4px; font-size: 13px; color: #166534; font-family: monospace; background: #dcfce7; padding: 4px 8px; border-radius: 4px;">
             KEY: ${lic.licenseKey || 'AUTO-UNLOCKED-IN-ACCOUNT'}
           </code>
@@ -61,7 +72,7 @@ class EmailService {
           <p style="color: #64748b; margin: 4px 0 0;">Thank you for your purchase!</p>
         </div>
 
-        <p>Hi <strong>${customerName || 'Reader'}</strong>,</p>
+        <p>Hi <strong>${escapeHtml(customerName || 'Reader')}</strong>,</p>
         <p>Your payment via Razorpay has been verified and your digital e-book access is unlocked!</p>
 
         <div style="background: #f1f5f9; padding: 12px 16px; border-radius: 6px; margin: 16px 0;">
@@ -88,7 +99,7 @@ class EmailService {
         ${licenses.length > 0 ? `<h3>Your Digital Licenses</h3>${licensesHtml}` : ''}
 
         <div style="margin-top: 24px; text-align: center;">
-          <a href="http://localhost:5000/account.html" style="background: #cd7c5e; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-weight: 600; display: inline-block;">
+          <a href="${(process.env.FRONTEND_URL || 'https://ebookley.com').replace(/\/$/, '')}/account" style="background: #cd7c5e; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-weight: 600; display: inline-block;">
             Access Your Reader Library
           </a>
         </div>
@@ -114,8 +125,10 @@ class EmailService {
         return { success: false, error: err.message };
       }
     } else {
-      console.log(`[Invoice Simulation] Email ready for ${customerEmail} (Order #${order.orderNumber || order.id})`);
-      return { success: true, simulated: true };
+      // No SMTP configured: nothing was sent. Report that honestly instead
+      // of claiming success, so admin resend / monitoring can surface it.
+      console.warn(`[Email not sent] SMTP not configured; invoice for ${customerEmail} (Order #${order.orderNumber || order.id}) was NOT delivered.`);
+      return { success: false, simulated: true, reason: 'SMTP not configured (SMTP_HOST/SMTP_USER missing)' };
     }
   }
 }

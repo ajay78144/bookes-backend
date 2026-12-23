@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
-    "seed": "node -e \"const db=require('./src/db/jsonDb'); db.init(); console.log('Database seeded successfully.');\""
+    "seed": "node -e \"const db=require('./src/db/jsonDb'); db.init(); console.log('Database seeded successfully.');\"",
+    "test": "node --test \"test/**/*.test.js\""
   },
   "keywords": [
     "booksaw",

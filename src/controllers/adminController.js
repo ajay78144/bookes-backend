@@ -272,6 +272,14 @@ const resendAccess = async (req, res, next) => {
       licenses: order.licenses || []
     });
 
+    if (!result || result.success !== true) {
+      return res.status(502).json({
+        success: false,
+        message: `Access email could not be sent to ${order.customerEmail}: ${(result && (result.reason || result.error)) || 'unknown error'}`,
+        result
+      });
+    }
+
     return res.status(200).json({
       success: true,
       message: `Access email dispatched to ${order.customerEmail}`,
