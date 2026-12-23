@@ -1,10 +1,11 @@
 const express = require('express');
 const router = express.Router();
 const paymentController = require('../controllers/paymentController');
-const { authenticate, optionalAuth } = require('../middleware/auth');
+const { optionalAuth } = require('../middleware/auth');
 
-// Checkout Order creation (requires authenticated user so purchases bind to email/account)
-router.post('/create-order', authenticate, paymentController.createOrder);
+// Checkout Order creation (guest checkout allowed; purchase binds to the
+// checkout email, and to the account too when the buyer is logged in)
+router.post('/create-order', optionalAuth, paymentController.createOrder);
 
 // Checkout payment verification
 router.post('/verify', optionalAuth, paymentController.verifyPayment);

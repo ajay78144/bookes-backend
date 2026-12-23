@@ -19,8 +19,15 @@ const createOrder = async (req, res, next) => {
     const { amount, currency, customer = {}, items = [], couponCode = '', country = '', mode = '' } = req.body;
 
     const customerName = (customer.name || req.body.customerName || (req.user ? req.user.name : '') || 'Valued Reader').trim();
-    const customerEmail = (customer.email || req.body.customerEmail || (req.user ? req.user.email : '') || 'reader@example.com').toLowerCase().trim();
+    const customerEmail = (customer.email || req.body.customerEmail || (req.user ? req.user.email : '') || '').toLowerCase().trim();
     const customerPhone = (customer.phone || req.body.customerPhone || '').trim();
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please enter a valid email address — your book will be delivered to it.'
+      });
+    }
 
     if (!amount || Number(amount) <= 0) {
       return res.status(400).json({
