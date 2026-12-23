@@ -146,20 +146,37 @@ const createSignedUrl = async (storagePath, expiresIn = 3600) => {
   }
 
   try {
-    const { data, error } = await client.storage
-      .from(bucket)
-      .createSignedUrl(cleanPath, expiresIn);
+    const candidateBuckets = Array.from(new Set([bucket, 'books-pdf', 'book-pdf', 'ebooks'].filter(Boolean)));
+    let lastError = null;
 
-    if (error) {
-      console.error(`[Supabase Signed URL Error] Bucket: "${bucket}", Path: "${cleanPath}":`, error.message || error);
-      return { success: false, error: error.message || 'Failed to generate signed download URL' };
+    // 1. Try exact path across candidate buckets
+    for (const b of candidateBuckets) {
+      const { data, error } = await client.storage.from(b).createSignedUrl(cleanPath, expiresIn);
+      if (!error && data?.signedUrl) {
+        return { success: true, signedUrl: data.signedUrl, expiresIn, bucket: b };
+      }
+      lastError = error;
     }
 
-    return {
-      success: true,
-      signedUrl: data.signedUrl,
-      expiresIn
-    };
+    // 2. Fallback: match by original filename suffix (e.g. GOOGLE_ADS_FOR_BEGINNERS.pdf)
+    const rawFile = cleanPath.split('/').pop() || '';
+    const suffixMatch = rawFile.replace(/^(book_)?\d+_([a-f0-9]+_)?/i, '').toLowerCase();
+    if (suffixMatch && suffixMatch.length > 4) {
+      for (const b of candidateBuckets) {
+        const { data: files } = await client.storage.from(b).list('books', { limit: 100 });
+        const found = (files || []).find(f => f.name && f.name.toLowerCase().endsWith(suffixMatch));
+        if (found) {
+          const matchedPath = `books/${found.name}`;
+          const { data, error } = await client.storage.from(b).createSignedUrl(matchedPath, expiresIn);
+          if (!error && data?.signedUrl) {
+            return { success: true, signedUrl: data.signedUrl, expiresIn, bucket: b, matchedPath };
+          }
+        }
+      }
+    }
+
+    console.error(`[Supabase Signed URL Error] Buckets: ${candidateBuckets.join(',')}, Path: "${cleanPath}":`, lastError?.message || 'Object not found');
+    return { success: false, error: lastError?.message || 'Object not found' };
   } catch (err) {
     console.error('[Supabase Signed URL Exception]:', err.message || err);
     return { success: false, error: err.message };

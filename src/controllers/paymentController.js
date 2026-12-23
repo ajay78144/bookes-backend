@@ -16,7 +16,7 @@ function generateLicenseKey() {
  */
 const createOrder = async (req, res, next) => {
   try {
-    const { amount, currency, customer = {}, items = [], couponCode = '', country = '' } = req.body;
+    const { amount, currency, customer = {}, items = [], couponCode = '', country = '', mode = '' } = req.body;
 
     const customerName = (customer.name || req.body.customerName || (req.user ? req.user.name : '') || 'Valued Reader').trim();
     const customerEmail = (customer.email || req.body.customerEmail || (req.user ? req.user.email : '') || 'reader@example.com').toLowerCase().trim();
@@ -37,13 +37,27 @@ const createOrder = async (req, res, next) => {
       itemCount: String(items.length)
     };
 
-    // Create Order with Razorpay SDK
-    const rzpOrder = await razorpayService.createOrder({
-      amount: Number(amount),
-      currency: targetCurrency,
-      receipt,
-      notes
-    });
+    // Create Order with Razorpay SDK (or sandbox test order when requested in test mode)
+    const rzpSettings = getActiveRazorpaySettings();
+    let rzpOrder;
+    if (mode === 'sandbox' && rzpSettings.mode === 'test') {
+      rzpOrder = {
+        id: `order_test_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+        amount: Math.round(Number(amount) * 100),
+        currency: targetCurrency,
+        receipt,
+        status: 'created',
+        keyId: rzpSettings.keyId,
+        isSandboxDemo: true
+      };
+    } else {
+      rzpOrder = await razorpayService.createOrder({
+        amount: Number(amount),
+        currency: targetCurrency,
+        receipt,
+        notes
+      });
+    }
 
     // Save temporary order in DB with status pending_payment
     const orderCount = db.getCollection('orders').length + 1;
